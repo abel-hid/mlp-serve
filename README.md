@@ -2,7 +2,7 @@
 
 A neural network written from scratch in NumPy, being built into a production prediction service. It classifies breast tumours as benign or malignant from 30 measurements (Wisconsin Diagnostic Breast Cancer dataset). It is an engineering demo, not a medical device.
 
-**Status:** the model is packaged and tested. The API, CI/CD and deployment are not built yet.
+**Status:** the model and the API are built and tested. The container image, CI/CD and deployment are not built yet.
 
 ## Model v1
 
@@ -11,18 +11,44 @@ A neural network written from scratch in NumPy, being built into a production pr
 | Validation (used for early stopping) | 91 | 98.9% | 96.7% |
 | Test (never seen in training) | 114 | 97.4% | 97.6% |
 
+## Run it locally
+
+Requires Docker and Python 3.12 or later. Activate a virtual environment, then:
+
+```bash
+pip install -e ".[dev]"
+cp .env.example .env
+docker compose up -d --wait      # PostgreSQL on port 5433
+alembic upgrade head             # create the tables
+uvicorn app.main:create_app --factory --reload
+```
+
+Interactive docs are at http://localhost:8000/docs.
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /v1/predict` | Classify one sample: label, probability, model version |
+| `POST /v1/predict/batch` | Classify 1 to 100 samples, stored together or not at all |
+| `GET /v1/predictions?limit=20` | Recent predictions, newest first |
+| `GET /healthz` | The process is alive |
+| `GET /readyz` | The model is loaded and the migrated database answers |
+| `GET /metrics` | Prometheus metrics |
+
+Every prediction is stored with its input, model version and latency. If the database is unreachable, predictions return 503 rather than going unrecorded. Logs are JSON, and each line carries the request's `X-Request-ID`.
+
 ## Layout
 
+- `app/`: the FastAPI service
 - `app/model/`: inference only, no training code
+- `migrations/`: Alembic database migrations
 - `training/`, `train.py`: backpropagation, data split and the training command
 - `models/`: one `.npz` (weights and normalisation stats) and one `.json` (metadata) per version
 
 ## Develop
 
-Requires Python 3.12 or later. Activate a virtual environment, then:
+The API tests start a throwaway PostgreSQL container, so Docker must be running. Set `TEST_DATABASE_URL` to use an existing server instead; its tables are emptied.
 
 ```bash
-pip install -e ".[dev]"
 pytest --cov=app --cov=training --cov=train
 ruff check . && ruff format --check .
 python train.py --version v2   # existing versions are never overwritten without --force
