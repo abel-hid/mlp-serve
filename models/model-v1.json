@@ -1,0 +1,23 @@
+{
+  "version": "v1",
+  "trained_at": "2026-12-24T18:29:13+00:00",
+  "hidden_layers": [
+    24,
+    24
+  ],
+  "learning_rate": 0.0314,
+  "batch_size": 8,
+  "seed": 42,
+  "split_seed": 42,
+  "best_epoch": 105,
+  "validation": {
+    "samples": 91,
+    "accuracy": 0.989010989010989,
+    "malignant_recall": 0.9666666666666667
+  },
+  "test": {
+    "samples": 114,
+    "accuracy": 0.9736842105263158,
+    "malignant_recall": 0.9761904761904762
+  }
+}
