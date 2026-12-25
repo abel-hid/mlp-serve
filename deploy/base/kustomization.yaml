@@ -1,7 +1,19 @@
-# The Kubernetes manifests arrive with the GitOps milestone. The release workflow rewrites the
-# image name and tag below on every release.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
+namespace: mlp-serve
+# Sync order: database, then migration, then the API (the sync-wave annotations).
+resources:
+- postgres.yaml
+- migrate.yaml
+- deployment.yaml
+- service.yaml
+- ingress.yaml
+configMapGenerator:
+- name: mlp-serve
+  literals:
+  - LOG_LEVEL=INFO
+  - WEB_CONCURRENCY=1
+# The release workflow rewrites the image name and tag on every release.
 images:
-  - name: mlp-serve
-    newTag: dev
+- name: mlp-serve
+  newTag: dev

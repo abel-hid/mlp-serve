@@ -9,3 +9,4 @@ build/
 *.pem
 *.key
 kubeconfig*
+sealing-key.local.yaml

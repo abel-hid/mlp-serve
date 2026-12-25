@@ -2,7 +2,7 @@
 
 A neural network written from scratch in NumPy, being built into a production prediction service. It classifies breast tumours as benign or malignant from 30 measurements (Wisconsin Diagnostic Breast Cancer dataset). It is an engineering demo, not a medical device.
 
-**Status:** the model, the API, its container image and the CI/CD workflows are built. The Kubernetes deployment is not built yet.
+**Status:** the model, the API, its container image, CI/CD and the local GitOps deployment are built. Monitoring and the Azure deployment are not built yet.
 
 ## Model v1
 
@@ -34,6 +34,21 @@ Interactive docs are at http://localhost:8000/docs.
 
 Every prediction is stored with its input, model version and latency. If the database is unreachable, predictions return 503 rather than going unrecorded. Logs are JSON, and each line carries the request's `X-Request-ID`.
 
+## Deploy to a local cluster
+
+Requires Docker, [k3d](https://k3d.io) and kubectl. On Windows, run the scripts in Git Bash.
+
+```bash
+scripts/cluster-up.sh                       # K3s with Argo CD, which installs the rest from main
+kubectl -n argocd get applications -w       # wait until everything is Synced and Healthy
+curl http://mlp.localhost:8081/v1/predictions
+k3d cluster delete mlp-serve                # remove it, including its data
+```
+
+From then on Git is the only way in: a merge to `main` releases an image, commits its tag to `deploy/`, and Argo CD rolls it out within a few minutes. To roll back, `git revert` the "Deploy …" commit through a pull request. Migrations are not reversed, so each one must also work with the previous version of the code.
+
+The database password is committed encrypted with [Sealed Secrets](https://github.com/bitnami-labs/sealed-secrets), and only the matching private key can read it. `cluster-up.sh` restores that key from `sealing-key.local.yaml`, which is not in Git. Without the key, for example in a fork, point the `repoURL` values in `deploy/` at your repo, run `scripts/seal-db-password.sh` once the cluster is up, and commit the result.
+
 ## Layout
 
 - `app/`: the FastAPI service
@@ -41,6 +56,8 @@ Every prediction is stored with its input, model version and latency. If the dat
 - `migrations/`: Alembic database migrations
 - `training/`, `train.py`: backpropagation, data split and the training command
 - `models/`: one `.npz` (weights and normalisation stats) and one `.json` (metadata) per version
+- `deploy/`: Kubernetes manifests (Kustomize) and the Argo CD applications
+- `scripts/`: create the local cluster, seal the database password
 
 ## Develop
 

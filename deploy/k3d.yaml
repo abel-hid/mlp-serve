@@ -1,0 +1,19 @@
+# The local cluster. The API is served on http://mlp.localhost:8081
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: mlp-serve
+servers: 1
+# 1.34 is the last version that runs on cgroup v1, which Docker Desktop on WSL2 may still use.
+image: rancher/k3s:v1.34.13-k3s1
+kubeAPI: # localhost only
+  host: 127.0.0.1
+  hostIP: 127.0.0.1
+  hostPort: "6550"
+ports:
+  - port: 127.0.0.1:8081:80
+    nodeFilters: [loadbalancer]
+options:
+  k3d:
+    wait: true
+    timeout: 180s
