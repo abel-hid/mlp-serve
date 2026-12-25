@@ -1,8 +1,50 @@
 # mlp-serve
 
-A neural network written from scratch in NumPy, being built into a production prediction service. It classifies breast tumours as benign or malignant from 30 measurements (Wisconsin Diagnostic Breast Cancer dataset). It is an engineering demo, not a medical device.
+[![Release](https://github.com/abel-hid/mlp-serve/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/abel-hid/mlp-serve/actions/workflows/release.yml)
 
-**Status:** the model, the API, its container image, CI/CD, the local GitOps deployment and monitoring are built. The Azure deployment is not built yet.
+A neural network I wrote from scratch in NumPy, run as a production service: a tested API that deploys itself to Kubernetes on every merge and is monitored with Prometheus and Grafana.
+
+- **Merge to running in under five minutes**, with no manual step: tests, image build, security scan, then a GitOps rollout.
+- **No failed requests during a rollout:** 11,569 sent while the pods were being replaced.
+- **259 requests per second at 170 ms p95** in a [local load test](#load-test), each one saved to PostgreSQL.
+
+```mermaid
+flowchart LR
+    pr[Pull request] -->|merge| actions[GitHub Actions<br/>test, build, scan]
+    actions -->|commit new tag| git[deploy/ in Git]
+    actions -->|push image| ghcr[GitHub Container<br/>Registry]
+    git -->|watched by| argo
+    ghcr -.->|pulled by| api
+    subgraph cluster [K3s cluster]
+        argo[Argo CD] -->|migrate, roll out| api[API pods<br/>FastAPI + model]
+        api <--> db[(PostgreSQL)]
+        api -->|metrics| prom[Prometheus] --> grafana[Grafana]
+    end
+```
+
+![Grafana dashboard during a load test: request rate, latency, predictions by class, CPU and memory](docs/dashboard.png)
+
+The model classifies breast tumours as benign or malignant from 30 measurements (Wisconsin Diagnostic Breast Cancer dataset). It is an engineering demo, not a medical device.
+
+**Status:** everything above runs on a local cluster. Next is the same service on Azure, with the infrastructure created by Terraform.
+
+## Tech
+
+| Area | Tools |
+|---|---|
+| App | Python, NumPy, FastAPI, Pydantic, SQLAlchemy, Alembic, PostgreSQL |
+| CI/CD | GitHub Actions, pytest, Ruff, Docker, Trivy, GitHub Container Registry |
+| Kubernetes | K3s, Argo CD, Kustomize, Sealed Secrets, CloudNativePG, Traefik |
+| Observability | Prometheus, Grafana, k6 |
+
+## Decisions
+
+- **Argo CD pulls; CI never touches the cluster.** GitHub holds no cluster credentials, every deployment is a commit, and a rollback is a `git revert`.
+- **Kustomize for my own manifests.** One service needs plain YAML with small differences between environments, not a templating language. Helm is used only for the third-party monitoring chart.
+- **Sealed Secrets.** Passwords live in Git next to what uses them, but encrypted, so a cluster can be rebuilt from the repo and one private key.
+- **Scan before publishing.** An image with a critical vulnerability never reaches the registry.
+- **Refuse rather than lose data.** If the database is down, a prediction returns 503 instead of an answer that was never recorded.
+- **Migrations run before the new pods.** If one fails, the sync stops and the old version keeps serving.
 
 ## Model v1
 
@@ -32,7 +74,7 @@ Interactive docs are at http://localhost:8000/docs.
 | `GET /readyz` | The model is loaded and the migrated database answers |
 | `GET /metrics` | Prometheus metrics |
 
-Every prediction is stored with its input, model version and latency. If the database is unreachable, predictions return 503 rather than going unrecorded. Logs are JSON, and each line carries the request's `X-Request-ID`.
+Every prediction is stored with its input, model version and latency. Logs are JSON, and each line carries the request's `X-Request-ID`.
 
 ## Deploy to a local cluster
 
@@ -74,6 +116,7 @@ Repeat it with [k6](https://k6.io): `k6 run load/predict.js`
 - `models/`: one `.npz` (weights and normalisation stats) and one `.json` (metadata) per version
 - `deploy/`: Kubernetes manifests (Kustomize) and the Argo CD applications
 - `load/`: the k6 load test
+- `docs/`: images for this page
 - `scripts/`: create the local cluster, seal the passwords
 
 ## Develop
