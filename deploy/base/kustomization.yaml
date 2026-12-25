@@ -17,4 +17,4 @@ configMapGenerator:
 images:
 - name: mlp-serve
   newName: ghcr.io/abel-hid/mlp-serve-api
-  newTag: b1e4d076d9547683174289ae1dca7d7d6b462864
+  newTag: 5ea61c08e690cc5db70d0f2bb8a7e90713b16102
