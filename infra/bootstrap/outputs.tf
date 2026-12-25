@@ -2,3 +2,8 @@ output "budget" {
   description = "Name and monthly amount of the budget."
   value       = "${azurerm_consumption_budget_subscription.monthly.name}: ${azurerm_consumption_budget_subscription.monthly.amount}"
 }
+
+output "state_storage_account" {
+  description = "Storage account that holds the state of the other configs."
+  value       = azurerm_storage_account.state.name
+}

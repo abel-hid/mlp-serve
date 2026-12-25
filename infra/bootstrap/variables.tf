@@ -19,3 +19,17 @@ variable "budget_start" {
     error_message = "Use the first day of a month, such as 2026-12-01T00:00:00Z."
   }
 }
+
+variable "location" {
+  description = "Azure region for the state storage. The student subscription allows only these five."
+  type        = string
+  default     = "polandcentral"
+
+  validation {
+    condition = contains(
+      ["polandcentral", "italynorth", "switzerlandnorth", "norwayeast", "germanywestcentral"],
+      var.location,
+    )
+    error_message = "The subscription's policy doesn't allow this region."
+  }
+}
