@@ -10,3 +10,9 @@ build/
 *.key
 kubeconfig*
 sealing-key.local.yaml
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+crash.log
