@@ -12,3 +12,7 @@ updates:
   - package-ecosystem: docker
     directory: /
     schedule: { interval: monthly }
+  - package-ecosystem: terraform
+    directories: [/infra/bootstrap, /infra/envs/dev]
+    schedule: { interval: monthly }
+    groups: { terraform: { patterns: ["*"] } }

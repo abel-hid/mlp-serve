@@ -1,0 +1,16 @@
+# Findings accepted on purpose. Anything else of medium severity or higher fails CI.
+misconfigurations:
+  - id: AZU-0012
+    statement: GitHub's runners and a home connection have changing addresses, so the state storage can't be limited to a network. It accepts Azure logins only.
+  - id: AZU-0057
+    statement: Access logs for the state storage aren't worth their cost in a one-person project.
+  - id: AZU-0060
+    statement: Azure already encrypts the state with its own keys. Customer-managed keys need a paid Key Vault.
+  - id: AZU-0061
+    statement: A second layer of encryption is meant for compliance rules that don't apply here.
+  - id: AZU-0047
+    statement: The API is public, so ports 80 and 443 are open to everyone. SSH is not.
+  - id: AZU-0068
+    statement: The firewall is attached to the subnet, which covers the VM.
+  - id: AZU-0076
+    statement: One VM with its own address avoids paying for a load balancer.

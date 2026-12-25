@@ -1,20 +1,7 @@
-variable "location" {
-  description = "Azure region. The student subscription allows only these five."
-  type        = string
-  default     = "polandcentral"
-
-  validation {
-    condition = contains(
-      ["polandcentral", "italynorth", "switzerlandnorth", "norwayeast", "germanywestcentral"],
-      var.location,
-    )
-    error_message = "The subscription's policy doesn't allow this region."
-  }
-}
-
 variable "ssh_source_cidr" {
   description = "Your own public IP address as a CIDR, such as 203.0.113.7/32. Only it can use SSH."
   type        = string
+  sensitive   = true # plans are posted on public pull requests
 
   validation {
     condition     = can(cidrhost(var.ssh_source_cidr, 0)) && try(tonumber(split("/", var.ssh_source_cidr)[1]) >= 24, false)

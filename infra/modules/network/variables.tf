@@ -21,4 +21,5 @@ variable "tags" {
 variable "ssh_source_cidr" {
   description = "Addresses allowed to connect with SSH."
   type        = string
+  sensitive   = true
 }

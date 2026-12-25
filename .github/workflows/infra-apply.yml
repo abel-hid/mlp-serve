@@ -1,0 +1,88 @@
+name: Infra apply
+
+on:
+  push:
+    branches: [main]
+    paths: ["infra/envs/**", "infra/modules/**"]
+  workflow_dispatch: # to build the environment again after a destroy
+
+permissions:
+  contents: read
+  id-token: write # log in to Azure
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+  ARM_USE_OIDC: "true"
+  ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+  TF_VAR_ssh_source_cidr: ${{ secrets.SSH_SOURCE_CIDR }}
+  TF_VAR_ssh_public_key: ${{ vars.SSH_PUBLIC_KEY }}
+
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      ARM_CLIENT_ID: ${{ vars.AZURE_PLAN_CLIENT_ID }}
+    outputs:
+      changes: ${{ steps.plan.outputs.changes }}
+    defaults:
+      run:
+        working-directory: infra/envs/dev
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "1.17.3"
+          terraform_wrapper: false
+      - run: terraform init -lockfile=readonly
+      - name: Plan
+        id: plan
+        run: |
+          code=0
+          terraform plan -lock=false -no-color -detailed-exitcode -out=main.tfplan || code=$?
+          case $code in
+            0) echo "changes=false" >> "$GITHUB_OUTPUT" ;;
+            2) echo "changes=true" >> "$GITHUB_OUTPUT" ;;
+            *) exit "$code" ;;
+          esac
+          {
+            echo '### Read this plan before approving'
+            echo '```'
+            terraform show -no-color main.tfplan | sed "s/$ARM_SUBSCRIPTION_ID/<subscription>/g"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  apply:
+    needs: plan
+    if: needs.plan.outputs.changes == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: azure # waits for approval
+    env:
+      ARM_CLIENT_ID: ${{ vars.AZURE_APPLY_CLIENT_ID }}
+    defaults:
+      run:
+        working-directory: infra/envs/dev
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "1.17.3"
+          terraform_wrapper: false
+      - name: Refuse an approval that came after newer changes
+        run: |
+          git fetch --quiet --depth=1 origin main
+          git diff --quiet HEAD FETCH_HEAD -- ../../envs ../../modules || {
+            echo "::error::main has newer infrastructure changes. Approve the latest run instead."
+            exit 1
+          }
+      - run: terraform init -lockfile=readonly
+      # The plan is made again, because a saved plan file would show private values to anyone.
+      - run: terraform apply -auto-approve -lock-timeout=5m -no-color
