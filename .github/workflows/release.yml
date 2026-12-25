@@ -5,7 +5,7 @@ on:
     branches: [main]
     # A change to deploy/ or the documentation alone needs no new image. This also stops the
     # tag commit made below from starting another release.
-    paths-ignore: ["deploy/**", "docs/**", "**.md"]
+    paths-ignore: ["deploy/**", "docs/**", "infra/**", "**.md"]
 
 permissions:
   contents: read
