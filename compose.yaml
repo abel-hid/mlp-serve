@@ -17,5 +17,36 @@ services:
       timeout: 3s
       retries: 15
 
+  migrate:
+    build: .
+    image: mlp-serve:dev
+    command: ["alembic", "upgrade", "head"]
+    environment: &app-env
+      DATABASE_URL: postgresql://mlp:mlp@db:5432/mlp
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    image: mlp-serve:dev
+    pull_policy: never # built by the migrate service
+    environment:
+      <<: *app-env
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-1}
+    ports:
+      - "127.0.0.1:8000:8000"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/readyz', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
 volumes:
   db-data:

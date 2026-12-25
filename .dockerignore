@@ -1,0 +1,8 @@
+# Ignore everything, then allow only what the image needs, so secrets cannot slip in.
+*
+!pyproject.toml
+!alembic.ini
+!app
+!migrations
+!models
+**/__pycache__

@@ -2,7 +2,7 @@
 
 A neural network written from scratch in NumPy, being built into a production prediction service. It classifies breast tumours as benign or malignant from 30 measurements (Wisconsin Diagnostic Breast Cancer dataset). It is an engineering demo, not a medical device.
 
-**Status:** the model and the API are built and tested. The container image, CI/CD and deployment are not built yet.
+**Status:** the model, the API and its container image are built and tested. CI/CD and deployment are not built yet.
 
 ## Model v1
 
@@ -13,15 +13,13 @@ A neural network written from scratch in NumPy, being built into a production pr
 
 ## Run it locally
 
-Requires Docker and Python 3.12 or later. Activate a virtual environment, then:
+Requires only Docker:
 
 ```bash
-pip install -e ".[dev]"
-cp .env.example .env
-docker compose up -d --wait      # PostgreSQL on port 5433
-alembic upgrade head             # create the tables
-uvicorn app.main:create_app --factory --reload
+docker compose up --build        # PostgreSQL, migrations, then the API
 ```
+
+Set `WEB_CONCURRENCY` to run more than one worker.
 
 Interactive docs are at http://localhost:8000/docs.
 
@@ -45,6 +43,16 @@ Every prediction is stored with its input, model version and latency. If the dat
 - `models/`: one `.npz` (weights and normalisation stats) and one `.json` (metadata) per version
 
 ## Develop
+
+Requires Python 3.12 or later. Activate a virtual environment, then run the API with auto-reload:
+
+```bash
+pip install -e ".[dev]"
+cp .env.example .env
+docker compose up -d --wait db   # PostgreSQL on port 5433
+alembic upgrade head             # create the tables
+uvicorn app.main:create_app --factory --reload
+```
 
 The API tests start a throwaway PostgreSQL container, so Docker must be running. Set `TEST_DATABASE_URL` to use an existing server instead; its tables are emptied.
 
