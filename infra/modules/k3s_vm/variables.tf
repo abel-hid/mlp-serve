@@ -76,3 +76,14 @@ variable "apps_path" {
   description = "Folder in the repository with the Argo CD applications for this cluster."
   type        = string
 }
+
+variable "shutdown_time" {
+  description = "Time the VM is stopped every night, in UTC, as HHMM."
+  type        = string
+  default     = "2300"
+
+  validation {
+    condition     = can(regex("^([01][0-9]|2[0-3])[0-5][0-9]$", var.shutdown_time))
+    error_message = "Use HHMM in 24-hour time, such as 2300."
+  }
+}
