@@ -47,7 +47,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Check that the Kubernetes manifests build
-        run: kubectl kustomize deploy/overlays/local > /dev/null
+        run: |
+          kubectl kustomize deploy/overlays/local > /dev/null
+          kubectl kustomize deploy/monitoring > /dev/null
       - name: Build the image, migrate a real database and wait until the API is ready
         run: docker compose up --build --detach --wait --wait-timeout 120
       - run: curl --fail --silent --show-error http://127.0.0.1:8000/readyz

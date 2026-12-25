@@ -1,0 +1,24 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: mlp-serve
+spec:
+  groups:
+    - name: mlp-serve
+      rules:
+        - alert: MlpServeHighErrorRate
+          expr: |
+            sum(rate(http_requests_total{job="mlp-serve", status="5xx"}[5m]))
+              / sum(rate(http_requests_total{job="mlp-serve"}[5m])) > 0.05
+          for: 5m
+          labels: { severity: critical }
+          annotations:
+            summary: "{{ $value | humanizePercentage }} of requests are failing"
+            description: Check /readyz and the API logs. A 503 means the database is unreachable.
+        - alert: MlpServePodRestarting
+          expr: |
+            increase(kube_pod_container_status_restarts_total{namespace="mlp-serve"}[15m]) > 1
+          labels: { severity: warning }
+          annotations:
+            summary: "{{ $labels.pod }} restarted more than once in 15 minutes"
+            description: "See why with: kubectl -n mlp-serve logs {{ $labels.pod }} --previous"

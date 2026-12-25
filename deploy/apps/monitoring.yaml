@@ -1,0 +1,50 @@
+# Prometheus and Grafana for the local cluster, from the community Helm chart.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://prometheus-community.github.io/helm-charts
+    chart: kube-prometheus-stack
+    targetRevision: 96.9.5
+    helm:
+      releaseName: monitoring
+      valuesObject:
+        fullnameOverride: monitoring
+        # K3s runs these inside one process, so there is nothing separate to scrape.
+        kubeControllerManager: { enabled: false }
+        kubeScheduler: { enabled: false }
+        kubeProxy: { enabled: false }
+        kubeEtcd: { enabled: false }
+        # No one is on call for a laptop: alerts show in Prometheus and Grafana only.
+        alertmanager: { enabled: false }
+        prometheus:
+          prometheusSpec:
+            retention: 2d
+            # Pick up our own ServiceMonitor and PrometheusRule, not only the chart's.
+            serviceMonitorSelectorNilUsesHelmValues: false
+            ruleSelectorNilUsesHelmValues: false
+            resources:
+              requests: { cpu: 100m, memory: 400Mi }
+              limits: { memory: 1Gi }
+        grafana:
+          admin: { existingSecret: grafana-admin }
+          grafana.ini:
+            # Read-only without a login. The port is only open on this computer.
+            auth.anonymous: { enabled: true, org_role: Viewer }
+          ingress:
+            enabled: true
+            ingressClassName: traefik
+            hosts: [grafana.localhost]
+          resources:
+            requests: { cpu: 50m, memory: 192Mi }
+            limits: { memory: 512Mi }
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [CreateNamespace=true, ServerSideApply=true]
