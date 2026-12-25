@@ -10,6 +10,8 @@ metadata:
     argocd.argoproj.io/sync-wave: "2"
 spec:
   backoffLimit: 4
+  # An image that cannot be pulled never fails by itself, and would block every later sync.
+  activeDeadlineSeconds: 300
   template:
     spec:
       restartPolicy: Never
