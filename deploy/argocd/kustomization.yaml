@@ -4,3 +4,13 @@ namespace: argocd
 resources:
   - namespace.yaml
   - https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.7/manifests/install.yaml
+patches:
+  - patch: |
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: argocd-cm
+      data:
+        # Look for new commits every minute. The default is every two to three minutes.
+        timeout.reconciliation: 60s
+        timeout.reconciliation.jitter: 10s
