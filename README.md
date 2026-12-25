@@ -2,7 +2,7 @@
 
 A neural network written from scratch in NumPy, being built into a production prediction service. It classifies breast tumours as benign or malignant from 30 measurements (Wisconsin Diagnostic Breast Cancer dataset). It is an engineering demo, not a medical device.
 
-**Status:** the model, the API, its container image, CI/CD and the local GitOps deployment are built. Monitoring and the Azure deployment are not built yet.
+**Status:** the model, the API, its container image, CI/CD, the local GitOps deployment and monitoring are built. The Azure deployment is not built yet.
 
 ## Model v1
 
@@ -47,7 +47,23 @@ k3d cluster delete mlp-serve                # remove it, including its data
 
 From then on Git is the only way in: a merge to `main` releases an image, commits its tag to `deploy/`, and Argo CD rolls it out within a few minutes. To roll back, `git revert` the "Deploy …" commit through a pull request. Migrations are not reversed, so each one must also work with the previous version of the code.
 
-The database password is committed encrypted with [Sealed Secrets](https://github.com/bitnami-labs/sealed-secrets), and only the matching private key can read it. `cluster-up.sh` restores that key from `sealing-key.local.yaml`, which is not in Git. Without the key, for example in a fork, point the `repoURL` values in `deploy/` at your repo, run `scripts/seal-db-password.sh` once the cluster is up, and commit the result.
+The database and Grafana passwords are committed encrypted with [Sealed Secrets](https://github.com/bitnami-labs/sealed-secrets), and only the matching private key can read them. `cluster-up.sh` restores that key from `sealing-key.local.yaml`, which is not in Git. Without the key, for example in a fork, point the `repoURL` values in `deploy/` at your repo, run `scripts/seal-secrets.sh` once the cluster is up, and commit the result.
+
+## Monitoring
+
+Argo CD also installs Prometheus and Grafana on the local cluster. The dashboard is at http://grafana.localhost:8081/d/mlp-serve and needs no login to view. It shows request rate, error rate, latency, predictions by class, and CPU and memory per pod.
+
+Two alerts are defined in `deploy/monitoring/alerts.yaml`: more than 5% of requests failing for five minutes, and a pod restarting more than once in 15 minutes. They show in Grafana and Prometheus, but nothing sends notifications.
+
+### Load test
+
+| Requests per second | p95 latency | Failed |
+|---|---|---|
+| 259 | 170 ms | 0 of 15,574 |
+
+Measured on 25 December 2026 with 20 concurrent clients for 60 seconds, against two API pods on a single-node K3s cluster on a 12-core laptop that also ran the load generator. Every request writes to PostgreSQL. The pods' CPU limits were not in force, because K3s turns them off on cgroup v1, so expect lower numbers where they are.
+
+Repeat it with [k6](https://k6.io): `k6 run load/predict.js`
 
 ## Layout
 
@@ -57,7 +73,8 @@ The database password is committed encrypted with [Sealed Secrets](https://githu
 - `training/`, `train.py`: backpropagation, data split and the training command
 - `models/`: one `.npz` (weights and normalisation stats) and one `.json` (metadata) per version
 - `deploy/`: Kubernetes manifests (Kustomize) and the Argo CD applications
-- `scripts/`: create the local cluster, seal the database password
+- `load/`: the k6 load test
+- `scripts/`: create the local cluster, seal the passwords
 
 ## Develop
 

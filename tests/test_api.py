@@ -147,6 +147,22 @@ def test_health_and_metrics(client, samples):
     assert 'handler="/v1/predict"' in metrics.text
 
 
+def test_predictions_are_counted_by_label_and_model(client, samples):
+    def scrape():
+        lines = client.get("/metrics").text.splitlines()
+        return {k: float(v) for k, v in (li.rsplit(" ", 1) for li in lines if li[0] != "#")}
+
+    malignant = 'predictions_total{label="malignant",model_version="v1"}'
+    benign = 'predictions_total{label="benign",model_version="v1"}'
+    requests = 'prediction_duration_seconds_count{model_version="v1"}'
+    before = scrape()
+    client.post("/v1/predict/batch", json={"items": [samples[0], samples[0], samples[1]]})
+    client.post("/v1/predict", json={"radius_mean": -1})  # rejected, so not counted
+    after = scrape()
+    changes = [after[key] - before.get(key, 0) for key in (malignant, benign, requests)]
+    assert changes == [2, 1, 1]
+
+
 def test_request_id_is_reused_when_safe_and_replaced_when_not(client):
     def returned_id(sent):
         return client.get("/healthz", headers={"X-Request-ID": sent}).headers["x-request-id"]

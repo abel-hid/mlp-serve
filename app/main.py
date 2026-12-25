@@ -9,7 +9,7 @@ from fastapi import Depends, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from prometheus_client import CollectorRegistry
-from prometheus_fastapi_instrumentator import Instrumentator
+from prometheus_fastapi_instrumentator import Instrumentator, metrics
 from sqlalchemy import select
 from sqlalchemy.exc import InterfaceError, OperationalError, SQLAlchemyError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
@@ -18,10 +18,17 @@ from sqlalchemy.orm import Session
 from app.config import Settings
 from app.db import ModelVersion, PredictionRecord, make_engine, register_model
 from app.logs import RequestLogMiddleware, configure_logging
+from app.metrics import PredictionMetrics
 from app.model import FEATURE_NAMES, Classifier
 from app.schemas import BatchRequest, BatchResponse, Features, HistoryResponse, PredictionOut
 
 log = logging.getLogger("app")
+
+# In seconds. Fine steps around the usual response times, so percentiles read accurately.
+LATENCY_BUCKETS = (
+    *(0.005, 0.01, 0.02, 0.03, 0.04, 0.05, 0.075, 0.1, 0.125, 0.15, 0.175, 0.2, 0.25, 0.3),
+    *(0.4, 0.5, 0.75, 1, 2.5, 5, 10),
+)
 
 
 def get_session(request: Request):
@@ -37,7 +44,8 @@ def predict_and_store(request: Request, session: Session, items: list) -> list[P
     inputs = [item.model_dump() for item in items]
     start = time.perf_counter()
     predictions = classifier.predict([[row[name] for name in FEATURE_NAMES] for row in inputs])
-    latency_ms = (time.perf_counter() - start) * 1000 / len(items)  # model time per row
+    seconds = time.perf_counter() - start
+    latency_ms = seconds * 1000 / len(items)  # model time per row
 
     records = [
         PredictionRecord(
@@ -54,6 +62,7 @@ def predict_and_store(request: Request, session: Session, items: list) -> list[P
     register_model(session, classifier.metadata)
     session.add_all(records)
     session.commit()
+    request.app.state.metrics.observe(records, seconds)
     return records
 
 
@@ -72,9 +81,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="mlp-serve", version="0.1.0", lifespan=lifespan)
 
     registry = CollectorRegistry()
-    Instrumentator(
+    app.state.metrics = PredictionMetrics(registry)
+    instrumentator = Instrumentator(
         excluded_handlers=["/healthz", "/readyz", "/metrics"], registry=registry
-    ).instrument(app).expose(app, include_in_schema=False)
+    )
+    instrumentator.add(metrics.default(latency_highr_buckets=LATENCY_BUCKETS, registry=registry))
+    instrumentator.instrument(app).expose(app, include_in_schema=False)
     app.add_middleware(RequestLogMiddleware)
 
     @app.exception_handler(OperationalError)

@@ -1,0 +1,14 @@
+# What the monitoring stack needs to know about this service.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+resources:
+  - servicemonitor.yaml
+  - alerts.yaml
+  - grafana-admin.yaml
+configMapGenerator:
+  - name: mlp-serve-dashboard
+    files: [dashboards/mlp-serve.json]
+    options:
+      disableNameSuffixHash: true
+      labels: { grafana_dashboard: "1" } # Grafana loads every ConfigMap with this label
