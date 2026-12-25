@@ -1,0 +1,111 @@
+name: Infra CI
+
+on:
+  pull_request:
+    paths: ["infra/**", ".github/workflows/infra-*.yml"]
+
+permissions:
+  contents: read
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+  ARM_USE_OIDC: "true"
+  ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+  TF_VAR_ssh_source_cidr: ${{ secrets.SSH_SOURCE_CIDR }}
+  TF_VAR_ssh_public_key: ${{ vars.SSH_PUBLIC_KEY }}
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "1.17.3"
+          terraform_wrapper: false
+      - uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
+        with:
+          tflint_version: v0.66.0
+      - run: terraform fmt -check -recursive -diff infra
+      - name: Validate and lint each config
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # avoids the download limit for plugins
+        run: |
+          tflint --init --config="$PWD/infra/.tflint.hcl"
+          for config in infra/bootstrap infra/envs/dev; do
+            terraform -chdir="$config" init -backend=false -lockfile=readonly
+            terraform -chdir="$config" validate
+            tflint --chdir="$config" --config="$PWD/infra/.tflint.hcl" --call-module-type=all
+          done
+      - name: Scan for insecure settings
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.77.0
+          scan-type: config
+          scan-ref: infra
+          severity: MEDIUM,HIGH,CRITICAL
+          trivyignores: infra/.trivyignore.yaml
+          exit-code: "1"
+
+  plan:
+    # GitHub gives no Azure login to forks or Dependabot, so only the checks above run for them.
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # log in to Azure
+      pull-requests: write # post the plan
+    env:
+      ARM_CLIENT_ID: ${{ vars.AZURE_PLAN_CLIENT_ID }}
+    defaults:
+      run:
+        working-directory: infra/envs/dev
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "1.17.3"
+          terraform_wrapper: false
+      - run: terraform init -lockfile=readonly
+      - name: Plan
+        # No lock: this login can only read the state, and nothing is applied from here.
+        run: |
+          set -o pipefail
+          terraform plan -lock=false -no-color -out=pr.tfplan
+          terraform show -no-color pr.tfplan | sed "s/$ARM_SUBSCRIPTION_ID/<subscription>/g" > plan.txt
+      - name: Post the plan on the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          marker='<!-- terraform-plan -->'
+          summary=$(grep -E '^(Plan:|No changes)' plan.txt | head -1)
+          {
+            echo "$marker"
+            echo "### Terraform plan for \`dev\`"
+            echo "**${summary:-Only outputs change.}** For commit ${SHA::7}."
+            echo
+            echo '<details><summary>Full plan</summary>'
+            echo
+            echo '```'
+            head -c 60000 plan.txt # GitHub's limit is 65,536 characters
+            echo
+            echo '```'
+            echo '</details>'
+          } > comment.md
+          comments="repos/$GITHUB_REPOSITORY/issues/$PR/comments"
+          id=$(gh api --paginate "$comments" --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -1)
+          if [ -n "$id" ]; then
+            gh api --silent -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@comment.md
+          else
+            gh api --silent "$comments" -F body=@comment.md
+          fi

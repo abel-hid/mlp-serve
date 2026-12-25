@@ -23,30 +23,34 @@ resource "azurerm_network_security_group" "nodes" {
   resource_group_name = var.resource_group_name
   location            = var.location
   tags                = var.tags
+}
 
-  security_rule {
-    name                       = "allow-ssh-from-admin"
-    priority                   = 100
-    direction                  = "Inbound"
-    access                     = "Allow"
-    protocol                   = "Tcp"
-    source_address_prefix      = var.ssh_source_cidr
-    source_port_range          = "*"
-    destination_address_prefix = "*"
-    destination_port_range     = "22"
-  }
+resource "azurerm_network_security_rule" "ssh" {
+  name                        = "allow-ssh-from-admin"
+  resource_group_name         = var.resource_group_name
+  network_security_group_name = azurerm_network_security_group.nodes.name
+  priority                    = 100
+  direction                   = "Inbound"
+  access                      = "Allow"
+  protocol                    = "Tcp"
+  source_address_prefix       = var.ssh_source_cidr
+  source_port_range           = "*"
+  destination_address_prefix  = "*"
+  destination_port_range      = "22"
+}
 
-  security_rule {
-    name                       = "allow-web"
-    priority                   = 110
-    direction                  = "Inbound"
-    access                     = "Allow"
-    protocol                   = "Tcp"
-    source_address_prefix      = "Internet"
-    source_port_range          = "*"
-    destination_address_prefix = "*"
-    destination_port_ranges    = ["80", "443"]
-  }
+resource "azurerm_network_security_rule" "web" {
+  name                        = "allow-web"
+  resource_group_name         = var.resource_group_name
+  network_security_group_name = azurerm_network_security_group.nodes.name
+  priority                    = 110
+  direction                   = "Inbound"
+  access                      = "Allow"
+  protocol                    = "Tcp"
+  source_address_prefix       = "Internet"
+  source_port_range           = "*"
+  destination_address_prefix  = "*"
+  destination_port_ranges     = ["80", "443"]
 }
 
 resource "azurerm_subnet_network_security_group_association" "nodes" {

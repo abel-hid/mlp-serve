@@ -21,6 +21,7 @@ provider "azurerm" {
   # The state storage account refuses account keys, so sign in with Entra ID.
   storage_use_azuread = true
 
-  # Register a resource provider by hand when one is needed, not all of them.
+  # Register only what is used, not everything.
   resource_provider_registrations = "none"
+  resource_providers_to_register  = ["Microsoft.ManagedIdentity"]
 }

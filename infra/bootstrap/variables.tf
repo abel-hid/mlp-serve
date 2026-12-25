@@ -21,7 +21,7 @@ variable "budget_start" {
 }
 
 variable "location" {
-  description = "Azure region for the state storage. The student subscription allows only these five."
+  description = "Azure region. The student subscription allows only these five."
   type        = string
   default     = "polandcentral"
 
@@ -32,4 +32,10 @@ variable "location" {
     )
     error_message = "The subscription's policy doesn't allow this region."
   }
+}
+
+variable "github_subject" {
+  description = "Start of the subject in this repository's GitHub tokens. The numbers are the account and repository IDs, so a deleted and recreated name can't take over the access."
+  type        = string
+  default     = "repo:abel-hid@116905215/mlp-serve@1511231529"
 }
