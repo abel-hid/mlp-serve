@@ -1,0 +1,8 @@
+# Every prediction is stored and the API is open to anyone, so limit how fast the disk can fill.
+# K3s hides the visitor's address from Traefik, so this limit is shared by all visitors.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: rate-limit
+spec:
+  rateLimit: { average: 20, burst: 40 }

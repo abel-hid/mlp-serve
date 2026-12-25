@@ -1,0 +1,9 @@
+# With no password given, the operator makes one and stores it in the mlp-db-app secret. A
+# rebuilt VM then needs no sealed secret, and no key to open it.
+- op: remove
+  path: /spec/bootstrap/initdb/secret
+- op: replace
+  path: /spec/resources
+  value:
+    requests: { cpu: 50m, memory: 192Mi }
+    limits: { cpu: "1", memory: 384Mi }

@@ -1,0 +1,24 @@
+# Send plain HTTP to HTTPS. Let's Encrypt's own check uses a longer path, which wins over this.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: https-redirect
+spec:
+  redirectScheme: { scheme: https, permanent: true }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: https-redirect
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+    traefik.ingress.kubernetes.io/router.middlewares: mlp-serve-https-redirect@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: mlp-serve-abel-hid.polandcentral.cloudapp.azure.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: mlp-serve, port: { name: http } } }

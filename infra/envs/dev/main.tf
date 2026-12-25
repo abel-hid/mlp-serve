@@ -29,6 +29,7 @@ module "k3s_vm" {
   location            = data.azurerm_resource_group.dev.location
   tags                = local.tags
   subnet_id           = module.network.node_subnet_id
+  dns_label           = "mlp-serve-abel-hid" # also in deploy/overlays/cloud
   vm_size             = var.vm_size
   ssh_public_key      = var.ssh_public_key
   k3s_version         = "v1.34.13+k3s1"

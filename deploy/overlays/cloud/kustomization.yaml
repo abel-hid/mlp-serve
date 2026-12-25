@@ -1,0 +1,17 @@
+# The API on the Azure VM: smaller, and served over HTTPS.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: mlp-serve
+resources:
+  - ../../base
+  - redirect.yaml
+  - rate-limit.yaml
+replicas:
+  # There is one machine, so a second copy would not survive its failure either.
+  - { name: mlp-serve, count: 1 }
+patches:
+  - path: ingress.yaml
+  - path: api.yaml
+  - path: migrate.yaml
+  - path: postgres.yaml
+    target: { kind: Cluster, name: mlp-db }
