@@ -1,0 +1,47 @@
+#cloud-config
+# Installs K3s and Argo CD. From then on, Argo CD deploys whatever is in Git.
+# The log is in /var/log/cloud-init-output.log on the VM.
+package_update: true
+packages: [git]
+
+write_files:
+  - path: /opt/bootstrap/root.yaml
+    content: |
+      apiVersion: argoproj.io/v1alpha1
+      kind: Application
+      metadata:
+        name: root
+        namespace: argocd
+      spec:
+        project: default
+        source:
+          repoURL: ${repo_url}
+          targetRevision: ${repo_revision}
+          path: ${apps_path}
+        destination:
+          server: https://kubernetes.default.svc
+          namespace: argocd
+        syncPolicy:
+          automated: { prune: true, selfHeal: true }
+          syncOptions: [ServerSideApply=true]
+
+  - path: /opt/bootstrap/bootstrap.sh
+    permissions: "0755"
+    content: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+
+      # The install script comes from the release's own tag and checks the binary's SHA-256.
+      curl -fsSL --retry 5 --retry-all-errors -o /opt/bootstrap/install-k3s.sh \
+        "https://raw.githubusercontent.com/k3s-io/k3s/${urlencode(k3s_version)}/install.sh"
+      INSTALL_K3S_VERSION="${k3s_version}" sh /opt/bootstrap/install-k3s.sh
+
+      timeout 300 bash -c 'until kubectl get nodes | grep -qw Ready; do sleep 2; done'
+
+      kubectl apply --server-side -k "${repo_url}//${argocd_path}?ref=${repo_revision}"
+      kubectl -n argocd rollout status deployment/argocd-repo-server --timeout=10m
+      kubectl apply -f /opt/bootstrap/root.yaml
+
+runcmd:
+  - [/opt/bootstrap/bootstrap.sh]
