@@ -1,0 +1,7 @@
+# The Kubernetes manifests arrive with the GitOps milestone. The release workflow rewrites the
+# image name and tag below on every release.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+images:
+  - name: mlp-serve
+    newTag: dev

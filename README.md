@@ -2,7 +2,7 @@
 
 A neural network written from scratch in NumPy, being built into a production prediction service. It classifies breast tumours as benign or malignant from 30 measurements (Wisconsin Diagnostic Breast Cancer dataset). It is an engineering demo, not a medical device.
 
-**Status:** the model, the API and its container image are built and tested. CI/CD and deployment are not built yet.
+**Status:** the model, the API, its container image and the CI/CD workflows are built. The Kubernetes deployment is not built yet.
 
 ## Model v1
 
@@ -44,10 +44,10 @@ Every prediction is stored with its input, model version and latency. If the dat
 
 ## Develop
 
-Requires Python 3.12 or later. Activate a virtual environment, then run the API with auto-reload:
+Requires Python 3.12 or later and [uv](https://docs.astral.sh/uv/), which installs the exact versions in `uv.lock`. Run the API with auto-reload:
 
 ```bash
-pip install -e ".[dev]"
+uv sync --extra dev              # then activate .venv
 cp .env.example .env
 docker compose up -d --wait db   # PostgreSQL on port 5433
 alembic upgrade head             # create the tables

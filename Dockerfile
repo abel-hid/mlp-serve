@@ -1,11 +1,11 @@
 FROM python:3.12-slim AS build
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /bin/uv
+ENV UV_PROJECT_ENVIRONMENT=/venv UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 UV_PYTHON_DOWNLOADS=never
 WORKDIR /build
-COPY pyproject.toml .
-# Runtime dependencies only, read from pyproject.toml. Copying just that file keeps this slow
-# layer cached until the dependencies change.
-RUN python -c "import tomllib; print(*tomllib.load(open('pyproject.toml', 'rb'))['project']['dependencies'], sep='\n')" > requirements.txt \
-    && python -m venv --without-pip /venv \
-    && pip --python /venv/bin/python install --no-cache-dir --disable-pip-version-check -r requirements.txt
+# Exact runtime versions from the lock file. Copying just these files keeps this slow layer
+# cached until the dependencies change.
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-install-project --no-cache
 
 FROM python:3.12-slim
 # A numeric user lets Kubernetes verify runAsNonRoot.

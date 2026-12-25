@@ -1,6 +1,7 @@
 # Ignore everything, then allow only what the image needs, so secrets cannot slip in.
 *
 !pyproject.toml
+!uv.lock
 !alembic.ini
 !app
 !migrations
