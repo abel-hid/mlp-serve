@@ -18,4 +18,5 @@ spec:
     # On a new cluster the operators need a moment to install the resource types used here.
     retry:
       limit: 20
+      refresh: true # retry with the latest commit, so a fix gets through
       backoff: { duration: 10s, factor: 1 }
