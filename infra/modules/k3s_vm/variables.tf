@@ -23,6 +23,11 @@ variable "subnet_id" {
   type        = string
 }
 
+variable "dns_label" {
+  description = "First part of the free <label>.<region>.cloudapp.azure.com address."
+  type        = string
+}
+
 variable "vm_size" {
   description = "Azure VM size."
   type        = string

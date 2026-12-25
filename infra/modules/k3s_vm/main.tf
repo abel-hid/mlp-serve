@@ -4,6 +4,7 @@ resource "azurerm_public_ip" "this" {
   location            = var.location
   sku                 = "Standard"
   allocation_method   = "Static"
+  domain_name_label   = var.dns_label
   tags                = var.tags
 }
 

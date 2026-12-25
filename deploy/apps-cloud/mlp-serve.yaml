@@ -1,0 +1,22 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: mlp-serve
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/abel-hid/mlp-serve.git
+    targetRevision: main
+    path: deploy/overlays/cloud
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: mlp-serve
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [CreateNamespace=true, ServerSideApply=true, SkipDryRunOnMissingResource=true]
+    # On a new cluster the operators need a moment to install the resource types used here.
+    retry:
+      limit: 20
+      refresh: true # retry with the latest commit, so a fix gets through
+      backoff: { duration: 10s, factor: 1 }

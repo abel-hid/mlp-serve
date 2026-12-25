@@ -1,0 +1,25 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mlp-serve
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.middlewares: mlp-serve-rate-limit@kubernetescrd
+spec:
+  tls:
+    - hosts: [mlp-serve-abel-hid.polandcentral.cloudapp.azure.com]
+      secretName: mlp-serve-tls
+  rules:
+    - host: mlp-serve-abel-hid.polandcentral.cloudapp.azure.com
+      http:
+        paths:
+          - path: /v1
+            pathType: Prefix
+            backend: &api { service: { name: mlp-serve, port: { name: http } } }
+          - path: /docs
+            pathType: Prefix
+            backend: *api
+          - path: /openapi.json
+            pathType: Exact
+            backend: *api

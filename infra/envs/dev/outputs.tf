@@ -8,6 +8,11 @@ output "public_ip" {
   value       = module.k3s_vm.public_ip
 }
 
+output "url" {
+  description = "Address of the API documentation."
+  value       = "https://${module.k3s_vm.hostname}/docs"
+}
+
 output "ssh_command" {
   description = "Command that opens a shell on the VM."
   value       = module.k3s_vm.ssh_command
