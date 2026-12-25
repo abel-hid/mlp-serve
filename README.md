@@ -4,7 +4,7 @@
 
 A neural network I wrote from scratch in NumPy, run as a production service: a tested API that deploys itself to Kubernetes on every merge and is monitored with Prometheus and Grafana.
 
-- **Merge to running in under five minutes**, with no manual step: tests, image build, security scan, then a GitOps rollout.
+- **Merge to running within minutes**, with no manual step: tests, image build, security scan, then a GitOps rollout.
 - **No failed requests during a rollout:** 11,569 sent while the pods were being replaced.
 - **259 requests per second at 170 ms p95** in a [local load test](#load-test), each one saved to PostgreSQL.
 
