@@ -1,10 +1,8 @@
 name: Infra apply
 
+# Started by hand only: the environment costs money while it exists, so a merge must not build it.
 on:
-  push:
-    branches: [main]
-    paths: ["infra/envs/**", "infra/modules/**"]
-  workflow_dispatch: # to build the environment again after a destroy
+  workflow_dispatch:
 
 permissions:
   contents: read
