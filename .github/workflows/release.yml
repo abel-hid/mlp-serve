@@ -3,9 +3,9 @@ name: Release
 on:
   push:
     branches: [main]
-    # A change to deploy/ alone needs no new image. This also stops the tag commit made below
-    # from starting another release.
-    paths-ignore: ["deploy/**", "**.md"]
+    # A change to deploy/ or the documentation alone needs no new image. This also stops the
+    # tag commit made below from starting another release.
+    paths-ignore: ["deploy/**", "docs/**", "**.md"]
 
 permissions:
   contents: read
