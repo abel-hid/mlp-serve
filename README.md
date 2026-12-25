@@ -26,7 +26,7 @@ flowchart LR
 
 The model classifies breast tumours as benign or malignant from 30 measurements (Wisconsin Diagnostic Breast Cancer dataset). It is an engineering demo, not a medical device.
 
-**Status:** everything above runs on a local cluster. Next is the same service on Azure, with the infrastructure created by Terraform.
+The same manifests have also run [on Azure over HTTPS](#on-azure). The numbers above are from a local cluster.
 
 ## Tech
 
@@ -36,6 +36,7 @@ The model classifies breast tumours as benign or malignant from 30 measurements 
 | CI/CD | GitHub Actions, pytest, Ruff, Docker, Trivy, GitHub Container Registry |
 | Kubernetes | K3s, Argo CD, Kustomize, Sealed Secrets, CloudNativePG, Traefik |
 | Observability | Prometheus, Grafana, k6 |
+| Infrastructure | Terraform, Azure, cloud-init, cert-manager, GitHub OIDC, TFLint |
 
 ## Decisions
 
@@ -44,6 +45,8 @@ The model classifies breast tumours as benign or malignant from 30 measurements 
 - **Sealed Secrets.** Passwords live in Git next to what uses them, but encrypted, so a cluster can be rebuilt from the repo and one private key.
 - **Scan before publishing.** An image with a critical vulnerability never reaches the registry.
 - **Refuse rather than lose data.** If the database is down, a prediction returns 503 instead of an answer that was never recorded.
+- **Terraform state is remote and locked.** It is kept in Azure Storage with older versions, and a second run is refused while one is working.
+- **GitHub holds no Azure password.** Each run gets a short-lived login. Pull requests can only read, and the login that makes changes works only from `main`, after approval, inside one resource group.
 - **Migrations run before the new pods.** If one fails, the sync stops and the old version keeps serving.
 
 ## Model v1
@@ -107,6 +110,34 @@ Measured on 25 December 2026 with 20 concurrent clients for 60 seconds, against 
 
 Repeat it with [k6](https://k6.io): `k6 run load/predict.js`
 
+## On Azure
+
+`infra/` describes the cloud version in Terraform: a network, a firewall and one VM that installs K3s and Argo CD on first boot. Argo CD then deploys `deploy/overlays/cloud`, a smaller version of the same app, with a Let's Encrypt certificate.
+
+![The API documentation served over HTTPS from the Azure VM](docs/azure-live.png)
+
+**What has been run.** On 25 December 2026 the startup script and manifests ran on an existing Azure VM (2 vCPUs, 4 GB). The site answered over HTTPS 163 seconds after the script started. Terraform created the budget alert, the state storage and the GitHub logins. The VM itself has only been planned, to avoid the cost, so there is no live link.
+
+**How a change is made**
+
+1. A pull request runs format, validation, lint and security checks, and [gets the plan as a comment](https://github.com/abel-hid/mlp-serve/pull/10).
+2. After the merge, the "Infra apply" workflow is started by hand. It shows the plan again and waits for approval.
+3. "Infra destroy" removes everything in the same way.
+
+**From your own computer**, with Terraform, the Azure CLI and `az login`:
+
+```bash
+terraform -chdir=infra/bootstrap init     # once: budget, state storage, GitHub logins
+terraform -chdir=infra/bootstrap apply    # needs ARM_SUBSCRIPTION_ID
+cp infra/envs/dev/terraform.tfvars.example infra/envs/dev/terraform.tfvars   # then edit it
+make up                                   # or scripts/cloud-up.sh
+make down                                 # or scripts/cloud-down.sh
+```
+
+In a fork, also change the storage account in `infra/envs/dev/backend.tf`, the GitHub subject in `infra/bootstrap/variables.tf`, the DNS name, and the `repoURL` values in `deploy/`.
+
+**Cost.** The VM, disk and IP address come to about $0.05 an hour. A budget alert emails the owner, and the VM is stopped every night at 23:00 UTC, but only `make down` ends all of the cost.
+
 ## Layout
 
 - `app/`: the FastAPI service
@@ -115,9 +146,10 @@ Repeat it with [k6](https://k6.io): `k6 run load/predict.js`
 - `training/`, `train.py`: backpropagation, data split and the training command
 - `models/`: one `.npz` (weights and normalisation stats) and one `.json` (metadata) per version
 - `deploy/`: Kubernetes manifests (Kustomize) and the Argo CD applications
+- `infra/`: Terraform for Azure: `bootstrap/` (run once), `modules/` and `envs/dev/`
 - `load/`: the k6 load test
 - `docs/`: images for this page
-- `scripts/`: create the local cluster, seal the passwords
+- `scripts/`: create the local cluster, seal the passwords, create and delete the Azure environment
 
 ## Develop
 

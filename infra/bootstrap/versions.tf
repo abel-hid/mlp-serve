@@ -23,5 +23,5 @@ provider "azurerm" {
 
   # Register only what is used, not everything.
   resource_provider_registrations = "none"
-  resource_providers_to_register  = ["Microsoft.ManagedIdentity"]
+  resource_providers_to_register  = ["Microsoft.ManagedIdentity", "Microsoft.DevTestLab"]
 }

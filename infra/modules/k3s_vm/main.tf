@@ -68,3 +68,17 @@ resource "azurerm_linux_virtual_machine" "this" {
   # Lets the Azure portal show the boot log, the first place to look if cloud-init fails.
   boot_diagnostics {}
 }
+
+# A safety net for forgotten demos. A stopped VM costs nothing, but its disk and IP still do.
+# Azure doesn't start it again in the morning.
+resource "azurerm_dev_test_global_vm_shutdown_schedule" "nightly" {
+  virtual_machine_id    = azurerm_linux_virtual_machine.this.id
+  location              = var.location
+  daily_recurrence_time = var.shutdown_time
+  timezone              = "UTC"
+  tags                  = var.tags
+
+  notification_settings {
+    enabled = false
+  }
+}
